@@ -1,0 +1,12 @@
+services:
+  vittra:
+    build: .
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    environment:
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no arquivo .env}
+    volumes:
+      - vittra-data:/data
+volumes:
+  vittra-data:

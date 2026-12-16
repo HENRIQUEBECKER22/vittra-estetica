@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Painel | Vittra Estética</title>
+<style>
+:root{--bg:#FAF8F5;--card:#fff;--ink:#26302B;--mut:#5E6A63;--sage:#3F5E52;--line:#E4DED3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--sage);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header a{color:#fff}nav{display:flex;gap:6px;flex-wrap:wrap;padding:14px 20px 0}
+nav button{border:1px solid var(--line);background:var(--card);padding:9px 16px;border-radius:999px;cursor:pointer;font:inherit}
+nav button.on{background:var(--sage);color:#fff;border-color:var(--sage)}
+main{padding:20px;max-width:960px;margin:auto}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--mut);margin:8px 0 3px}
+input,textarea,select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+button.b{background:var(--sage);color:#fff;border:0;padding:9px 16px;border-radius:8px;cursor:pointer;font:inherit;margin:10px 8px 0 0}
+button.d{background:#fff;color:#a33;border:1px solid #e0b3b3}
+.tag{font-size:.78rem;padding:2px 9px;border-radius:99px;background:#eef3ef;color:var(--sage)}
+.off{opacity:.55}h2{margin:6px 0 14px}small{color:var(--mut)}
+</style></head><body>
+<header><b>Vittra Estética · Painel</b><a href="/" target="_blank">Ver site</a></header>
+<nav id="tabs"></nav><main id="app"></main>
+<script>
+const $=s=>document.querySelector(s);
+const api=(m,u,b)=>fetch("/api/admin/"+u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tabs={leads:"Contatos",services:"Tratamentos",testimonials:"Depoimentos",settings:"Configurações"};
+let cur="leads";
+$("#tabs").innerHTML=Object.entries(tabs).map(([k,v])=>`<button data-t="${k}">${v}</button>`).join("");
+$("#tabs").onclick=e=>{if(e.target.dataset.t){cur=e.target.dataset.t;render()}};
+async function render(){
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===cur));
+  const a=$("#app");
+  if(cur==="leads"){const l=await api("GET","leads");
+    a.innerHTML="<h2>Contatos recebidos</h2>"+(l.length?l.map(x=>`<div class="box ${x.handled?'off':''}"><b>${esc(x.name)}</b> · <a href="https://wa.me/55${esc(x.phone.replace(/\D/g,''))}" target="_blank">${esc(x.phone)}</a> <span class="tag">${esc(x.interest||'sem interesse informado')}</span><br><small>${esc(x.created_at)}</small><p>${esc(x.message)}</p><button class="b" onclick="mark(${x.id},${x.handled?0:1})">${x.handled?'Reabrir':'Marcar como atendido'}</button><button class="b d" onclick="del('leads',${x.id})">Excluir</button></div>`).join(""):"<p>Nenhum contato ainda.</p>")}
+  if(cur==="services"){const l=await api("GET","services");
+    a.innerHTML="<h2>Tratamentos</h2>"+form("services",{category:"",name:"",description:"",duration:"",position:l.length,active:1},"Adicionar")+l.map(x=>form("services",x,"Salvar")).join("")}
+  if(cur==="testimonials"){const l=await api("GET","testimonials");
+    a.innerHTML="<h2>Depoimentos</h2>"+form("testimonials",{author:"",text:"",rating:5,active:1},"Adicionar")+l.map(x=>form("testimonials",x,"Salvar")).join("")}
+  if(cur==="settings"){const s=await api("GET","settings");
+    a.innerHTML=`<h2>Configurações</h2><div class="box"><label>Horário de funcionamento (uma linha por dia)</label><textarea id="s_hours" rows="5">${esc(s.hours)}</textarea><label>Instagram (link)</label><input id="s_instagram" value="${esc(s.instagram)}"><div class="row"><div><label>Nota no Google</label><input id="s_rating" value="${esc(s.rating)}"></div><div><label>Nº de avaliações</label><input id="s_rating_count" value="${esc(s.rating_count)}"></div></div><button class="b" onclick="saveSettings()">Salvar</button></div>`}
+}
+const labels={category:"Categoria",name:"Nome",description:"Descrição",duration:"Duração média",position:"Ordem",author:"Nome da cliente",text:"Depoimento",rating:"Estrelas (1-5)"};
+function form(t,x,btn){const id=x.id||"new";
+  const f=Object.keys(labels).filter(k=>k in x);
+  return `<div class="box ${x.id&&!x.active?'off':''}" id="f_${t}_${id}"><div class="row">${f.map(k=>`<div><label>${labels[k]}</label>${k==="description"||k==="text"?`<textarea data-k="${k}" rows="3">${esc(x[k])}</textarea>`:`<input data-k="${k}" value="${esc(x[k])}">`}</div>`).join("")}<div><label>Visível no site</label><select data-k="active"><option value="1" ${x.active?'selected':''}>Sim</option><option value="0" ${x.active?'':'selected'}>Não</option></select></div></div><button class="b" onclick="save('${t}','${id}')">${btn}</button>${x.id?`<button class="b d" onclick="del('${t}',${x.id})">Excluir</button>`:""}</div>`}
+async function save(t,id){const o={};document.querySelectorAll(`#f_${t}_${id} [data-k]`).forEach(e=>o[e.dataset.k]=e.value);
+  ["position","rating","active"].forEach(k=>{if(k in o)o[k]=Number(o[k])});
+  try{await api(id==="new"?"POST":"PUT",id==="new"?t:t+"/"+id,o);render()}catch(e){alert("Erro ao salvar")}}
+async function del(t,id){if(confirm("Excluir definitivamente?")){await api("DELETE",t+"/"+id);render()}}
+async function mark(id,v){await api("PUT","leads/"+id,{handled:v});render()}
+async function saveSettings(){await api("PUT","settings",{hours:$("#s_hours").value,instagram:$("#s_instagram").value,rating:$("#s_rating").value,rating_count:$("#s_rating_count").value});alert("Salvo!")}
+render();
+</script></body></html>
